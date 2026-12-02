@@ -1,0 +1,7 @@
+# Build outputs (if compiling locally or packing NuGet)
+bin/
+obj/
+*.nupkg
+.vs/
+.idea/
+.DS_Store

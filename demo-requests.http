@@ -1,0 +1,84 @@
+@bff = http://localhost:5000
+
+### 1. Health check
+GET {{bff}}/health
+
+### 2. List all seeded bookings (REST -> BFF -> gRPC BookingService)
+GET {{bff}}/api/bookings
+X-Correlation-Id: demo-list-001
+
+### 3. BFF Parallel Aggregation: Booking + Orders in one REST call
+GET {{bff}}/api/bookings/BKG-1001/summary
+X-Correlation-Id: demo-summary-001
+
+### 4. Service-to-Service gRPC Happy Path: Create Order on CONFIRMED booking (BKG-1001)
+# Watch logs: bff-gateway -> order-service -> booking-service (same CorrelationId!)
+POST {{bff}}/api/orders
+Content-Type: application/json
+X-Correlation-Id: demo-s2s-happy-001
+
+{
+  "bookingId": "BKG-1001",
+  "itemName": "40ft Reefer Container Slot",
+  "quantity": 1,
+  "unitPrice": 1150.00
+}
+
+### 5. Service-to-Service Business Rule Failure: Create Order on PENDING booking (BKG-1002)
+# Expected: 409 Conflict (mapped from gRPC StatusCode.FailedPrecondition)
+POST {{bff}}/api/orders
+Content-Type: application/json
+X-Correlation-Id: demo-s2s-conflict-001
+
+{
+  "bookingId": "BKG-1002",
+  "itemName": "20ft Dry Container Slot",
+  "quantity": 3,
+  "unitPrice": 550.00
+}
+
+### 6. Confirm BKG-1002 via BFF -> BookingService gRPC
+POST {{bff}}/api/bookings/BKG-1002/confirm
+X-Correlation-Id: demo-confirm-001
+
+### 7. Retry creating order on BKG-1002 (now succeeds with 201 Created!)
+POST {{bff}}/api/orders
+Content-Type: application/json
+X-Correlation-Id: demo-s2s-retry-001
+
+{
+  "bookingId": "BKG-1002",
+  "itemName": "20ft Dry Container Slot",
+  "quantity": 3,
+  "unitPrice": 550.00
+}
+
+### 8. Create a brand new booking (autoConfirm = true)
+POST {{bff}}/api/bookings
+Content-Type: application/json
+X-Correlation-Id: demo-create-bkg-001
+
+{
+  "customerName": "PT Pelayaran Indah",
+  "origin": "SUB",
+  "destination": "BPN",
+  "autoConfirm": true
+}
+
+### 9. Error Translation Demo: Non-existent booking -> gRPC NotFound -> HTTP 404 ProblemDetails
+GET {{bff}}/api/bookings/BKG-9999
+X-Correlation-Id: demo-notfound-001
+
+### 10. Cancel an order via REST DELETE -> gRPC CancelOrder
+DELETE {{bff}}/api/orders/ORD-5002
+X-Correlation-Id: demo-cancel-001
+
+### 11. Reverse S2S gRPC (booking-service -> order-service): Guard fails with 409 Conflict
+# BKG-1001 still has active orders; booking-service calls order-service.GetOrdersByBooking
+DELETE {{bff}}/api/bookings/BKG-1001?force=false
+X-Correlation-Id: demo-cancel-bkg-guard-001
+
+### 12. Reverse S2S gRPC (booking-service -> order-service): Cascade-cancel with ?force=true
+# Watch logs: bff-gateway -> booking-service -> order-service (Caller=booking-service!)
+DELETE {{bff}}/api/bookings/BKG-1001?force=true
+X-Correlation-Id: demo-cancel-bkg-force-001

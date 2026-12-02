@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package booking.v1;
+
+option csharp_namespace = "Contracts.Booking.V1";
+
+import "google/protobuf/timestamp.proto";
+
+// BookingService manages booking lifecycle and provides validation RPCs
+// for other internal microservices (e.g., order-service) as well as the BFF.
+service BookingService {
+  // Creates a new booking (starts in PENDING or CONFIRMED status).
+  rpc CreateBooking (CreateBookingRequest) returns (BookingResponse);
+
+  // Retrieves a single booking by ID. Returns NOT_FOUND if missing.
+  rpc GetBooking (GetBookingRequest) returns (BookingResponse);
+
+  // Lists all bookings, optionally filtered by status.
+  rpc ListBookings (ListBookingsRequest) returns (ListBookingsResponse);
+
+  // Confirms a PENDING booking so downstream orders can be placed against it.
+  rpc ConfirmBooking (ConfirmBookingRequest) returns (BookingResponse);
+
+  // Service-to-service RPC called by order-service before creating an order.
+  rpc ValidateBooking (ValidateBookingRequest) returns (ValidateBookingResponse);
+
+  // Cancels a booking. Calls order-service over gRPC to check/cascade-cancel active orders.
+  rpc CancelBooking (CancelBookingRequest) returns (CancelBookingResponse);
+}
+
+enum BookingStatus {
+  BOOKING_STATUS_UNSPECIFIED = 0;
+  BOOKING_STATUS_PENDING = 1;
+  BOOKING_STATUS_CONFIRMED = 2;
+  BOOKING_STATUS_CANCELLED = 3;
+}
+
+message Booking {
+  string booking_id = 1;
+  string customer_name = 2;
+  string origin = 3;
+  string destination = 4;
+  BookingStatus status = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateBookingRequest {
+  string customer_name = 1;
+  string origin = 2;
+  string destination = 3;
+  bool auto_confirm = 4;
+}
+
+message GetBookingRequest {
+  string booking_id = 1;
+}
+
+message ListBookingsRequest {
+  // Optional filter; BOOKING_STATUS_UNSPECIFIED returns all bookings.
+  BookingStatus status_filter = 1;
+}
+
+message ListBookingsResponse {
+  repeated Booking bookings = 1;
+}
+
+message ConfirmBookingRequest {
+  string booking_id = 1;
+}
+
+message BookingResponse {
+  Booking booking = 1;
+}
+
+message ValidateBookingRequest {
+  string booking_id = 1;
+}
+
+message ValidateBookingResponse {
+  bool is_valid = 1;
+  string reason = 2;
+  Booking booking = 3;
+}
+
+message CancelBookingRequest {
+  string booking_id = 1;
+  // When false, cancellation fails if active orders exist.
+  // When true, booking-service calls order-service to cascade-cancel active orders first.
+  bool force_cancel = 2;
+}
+
+message CancelBookingResponse {
+  Booking booking = 1;
+  int32 cancelled_orders_count = 2;
+}

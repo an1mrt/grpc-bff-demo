@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.70.0" />
+    <PackageReference Include="Grpc.AspNetCore.Server.Reflection" Version="2.70.0" />
+    <PackageReference Include="Grpc.Net.ClientFactory" Version="2.70.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      References the shared proto-contracts repo directly for local demo.
+      In production with Git submodules, change ProtoRoot to "../protos/protos".
+    -->
+    <Protobuf Include="..\..\proto-contracts\protos\booking\v1\booking.proto"
+              ProtoRoot="..\..\proto-contracts\protos"
+              GrpcServices="Server"
+              Link="Protos\booking\v1\booking.proto" />
+
+    <!-- Client stubs for service-to-service gRPC calls to order-service -->
+    <Protobuf Include="..\..\proto-contracts\protos\order\v1\order.proto"
+              ProtoRoot="..\..\proto-contracts\protos"
+              GrpcServices="Client"
+              Link="Protos\order\v1\order.proto" />
+  </ItemGroup>
+
+</Project>
